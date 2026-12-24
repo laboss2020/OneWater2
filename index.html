@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>水境 · 一滴水的微观世界</title></head>
+<body>
+<canvas id="water"></canvas><div id="haze"></div><canvas id="scene" aria-label="拖动旋转三维模型，滚轮缩放"></canvas>
+<header><div class="brand"><svg viewBox="0 0 42 48" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 3C17 11 5 21 5 30a16 16 0 0 0 32 0C37 21 25 11 21 3Z"/><ellipse cx="21" cy="30" rx="10" ry="9"/><circle cx="23" cy="28" r="4" fill="currentColor"/></svg><div>水境<small>ONE WATER</small></div></div>
+<nav class="glass"></nav><div class="actions"><button id="help" title="操作指南"></button><button id="full" title="全屏"></button></div></header>
+<aside class="glass"><h3><i data-lucide="layout-grid"></i>生物图鉴<small>05</small></h3><div id="list"></div></aside>
+<div id="tools"><button id="labels" class="active glass" title="器官标记"></button><button id="reset" class="glass" title="重置视角"></button></div>
+<div class="zoom glass"><button id="plus" title="放大">+</button><input type="range" id="zoom" min="0" max="4" step="0.001" value="1" aria-label="连续缩放"><button id="minus" title="缩小">−</button></div>
+<svg id="lines"></svg><div id="pins"></div>
+<article class="glass" hidden><button id="close" title="关闭">×</button><h2></h2><p></p><div class="actions"><button id="inside">深入观察</button><button id="chem">分子组成 →</button></div></article>
+<div id="scale"><b></b><div></div></div>
+<footer class="glass"><section><div><strong></strong><em></em></div><p id="status"></p></section>
+<div id="catalog" hidden>
+	<div class="actions"><select id="part" aria-label="选择分子所属结构"></select><button id="overview">结构总览</button></div>
+	<div id="groups"></div><small>点击分子放大定位 · 拖动旋转三维结构</small>
+</div>
+<div class="player"><button id="play" title="播放生命周期"></button><div class="track"><input id="time" type="range" min="0" max="1000" value="300" aria-label="生命周期进度"><div id="stages"></div></div><button id="speed" title="切换播放速度">1×</button></div></footer>
+<dialog class="glass"><form method="dialog"><button title="关闭">×</button></form><h2>探索一滴水</h2><p>滚轮或双指捏合连续无极缩放，拖动模型旋转。顶部可直接切换观察尺度，右侧可开关标记或复位。</p><p>点击标记 → 分子组成，可直接查看由多种分子组装而成的生物结构。点击底部任意分子即可无缝放大到该分子所在位置。</p><p>点击播放或拖动时间轴，观察一次无性繁殖周期。不同阶段的时长、大小和颜色为教学示意，不代表实测数据。</p></dialog>
+<script type="module" src="/src/main.js"></script></body></html>
