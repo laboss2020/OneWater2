@@ -4,6 +4,7 @@ import {createIcons,LayoutGrid,Fullscreen,CircleHelp,Tags,Scan,Play,Pause,Drople
 import {species} from './life.js'
 import {organism,drop,structureAssembly,animate} from './models.js'
 import {composition} from './composition.js'
+import {section} from './section.js'
 
 const $=s=>document.querySelector(s), el=id=>document.getElementById(id)
 const icons=()=>createIcons({icons:{LayoutGrid,Fullscreen,CircleHelp,Tags,Scan,Play,Pause,Droplet,Microscope,Orbit,Atom}})
@@ -17,6 +18,7 @@ const droplet=drop()
 const assemblyRoot=new T.Group()
 const assemblyCache=new Map()
 let components=[],selected=0,curAssembly=null
+let cutaway
 const curFocusPos=new T.Vector3()
 function getAssembly(speciesName,partName,entries){
   const cacheKey=`${speciesName}::${partName}`
@@ -34,21 +36,29 @@ function choosePart(index){
   const s=species[id],partName=s.parts[index][0]
   el('part').replaceChildren(...s.parts.map(([name],i)=>new Option(`${s.name} · ${name}`,i,false,i===index)))
   components=composition(s.name,partName)
+  if(cutaway){
+    scene.remove(cutaway.mesh)
+    cutaway.mesh.geometry.dispose()
+    cutaway.mesh.material.dispose()
+  }
+  cutaway=section(partName,s.name)
+  scene.add(cutaway.mesh)
   curAssembly=getAssembly(s.name,partName,components)
   assemblyRoot.clear()
   assemblyRoot.add(curAssembly.group)
   el('groups').replaceChildren()
   components.forEach((entry,i)=>{
     const b=document.createElement('button');b.textContent=entry.name
-    b.onclick=()=>{chooseComponent(i);zoomTo(4)}
+    b.onclick=()=>{chooseComponent(i);zoomTo(5)}
     el('groups').append(b)
   })
   chooseComponent(0)
   if(curAssembly.items[0])curFocusPos.copy(curAssembly.items[0].focusPos)
 }
 el('part').onchange=e=>choosePart(Number(e.target.value))
-el('overview').onclick=()=>zoomTo(3)
-el('chem').onclick=()=>zoomTo(3)
+el('overview').onclick=()=>zoomTo(4)
+el('cut').onclick=()=>zoomTo(3)
+el('chem').onclick=()=>zoomTo(4)
 let id=0,focus=0,z=1,target=1,t=0,progress=.31,speed=1,playing=false,marks=true
 let rx=0,ry=0,w,h,cx,cy,unit,mobile,lastStage=-1
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),ease=x=>clamp(x)**2*(3-2*clamp(x))
@@ -59,10 +69,10 @@ models.forEach((model,i)=>{
   scene.remove(model);el('list').lastChild.onclick=()=>select(i)
 })
 for(const obj of [...models,...other,droplet,assemblyRoot]){scene.add(obj);obj.visible=false}
-const nav=['水滴','生物','结构','分子']
+const nav=['水滴','生物','结构','剖面','分子']
 nav.forEach((name,i)=>{
-  $('nav').insertAdjacentHTML('beforeend',`<button>${icon(['droplet','microscope','orbit','atom'][i])}${name}</button>`)
-  $('nav').lastChild.onclick=()=>zoomTo([0,1,2,3][i])
+  $('nav').insertAdjacentHTML('beforeend',`<button>${icon(['droplet','microscope','orbit','scan','atom'][i])}${name}</button>`)
+  $('nav').lastChild.onclick=()=>zoomTo(i)
 })
 const stages=['新生','摄食','生长','分裂','繁殖']
 stages.forEach((_,i)=>{
@@ -80,7 +90,7 @@ function select(i){
     el('pins').append(b);el('lines').insertAdjacentHTML('beforeend','<polyline/><circle r="4"/>')
   })
 }
-function zoomTo(value){target=clamp(value,0,4);el('zoom').value=target;$('article').hidden=true}
+function zoomTo(value){target=clamp(value,0,5);el('zoom').value=target;$('article').hidden=true}
 el('zoom').oninput=e=>zoomTo(+e.target.value)
 el('plus').onclick=()=>zoomTo(target+.2);el('minus').onclick=()=>zoomTo(target-.2)
 el('reset').onclick=()=>{rx=ry=0;choosePart(0);zoomTo(1)}
@@ -149,27 +159,33 @@ function ui(){
   const s=species[id],stage=Math.round(progress*4),level=Math.round(z)
   const key=[id,stage,level,focus,selected].join();if(key!==lastStage){
     lastStage=key
-    Array.from($('nav').children).forEach((b,i)=>b.classList.toggle('active',i===Math.min(level,3)))
+    Array.from($('nav').children).forEach((b,i)=>b.classList.toggle('active',i===Math.min(level,4)))
     Array.from(el('stages').children).forEach((b,i)=>b.classList.toggle('current',i===stage))
     const entry=components[selected],molecular=level>=3
     const partName=s.parts[focus][0]
-    $('strong').textContent=['水滴',s.name,partName,`${partName} · 分子结构`,entry.name][level]
-    $('em').textContent=['Water droplet',s.latin,s.name,'Molecular assembly',`${partName}`][level]
-    el('status').textContent=['一滴淡水中的微小生命',s.steps[stage],s.parts[focus][1],`由多种分子直接组装而成的${partName}三维结构，点击分子放大定位。`,entry.description][level]
+    $('strong').textContent=['水滴',s.name,partName,cutaway.title,`${partName} · 分子结构`,entry.name][level]
+    $('em').textContent=['Water droplet',s.latin,s.name,'精细剖面','分子总览',partName][level]
+    el('status').textContent=['一滴淡水中的微小生命',s.steps[stage],s.parts[focus][1],cutaway.caption,`选择下方分子，观察它在${partName}中的位置。`,entry.description][level]
     el('catalog').hidden=!molecular
+    el('scale').hidden=molecular
+    el('groups').hidden=level===3
+    el('hint').textContent=level===3?'粗粒化模型 · 拖动旋转，继续放大查看分子':'点击分子放大定位 · 拖动旋转三维结构'
     $('footer').classList.toggle('detail',level!==1)
     $('footer').classList.toggle('molecular',molecular)
-    el('overview').classList.toggle('active',level===3)
-    Array.from(el('groups').children).forEach((b,i)=>b.classList.toggle('active',level===4&&i===selected))
+    el('overview').classList.toggle('active',level===4)
+    Array.from(el('groups').children).forEach((b,i)=>b.classList.toggle('active',level===5&&i===selected))
   }
-  el('time').value=progress*1000;el('time').style.setProperty('--progress',progress*100+'%');el('zoom').style.setProperty('--progress',z*25+'%')
+  el('time').value=progress*1000;el('time').style.setProperty('--progress',progress*100+'%');el('zoom').style.setProperty('--progress',z*20+'%')
+  if(level>=3)return
   const sizes=[3000,s.size,s.size*.2,.025,.002,.002],k=Math.min(3,Math.floor(z))
   const length=sizes[k]*(sizes[k+1]/sizes[k])**(z-k)*40/unit
   el('scale').firstChild.textContent=length>=1000?(length/1000).toPrecision(2)+' mm':length>=1?+length.toPrecision(2)+' μm':+(length*1000).toPrecision(2)+' nm'
 }
 let then=performance.now()
 function frame(now){
-  const dt=Math.min(.06,(now-then)/1000);then=now;t+=dt;animate(t);z+=(target-z)*(1-Math.exp(-dt*9))
+  const dt=Math.min(.06,(now-then)/1000);then=now;t+=dt;animate(t)
+  z+=clamp((target-z)*(1-Math.exp(-dt*9)),-dt*4,dt*4)
+  if(Math.abs(target-z)<.0001)z=target
   if(playing)progress=(progress+dt*speed/36)%1
   scene.children.forEach(o=>o.visible=false)
   const a=models[id],b=other[id],split=ease((progress-.62)/.36),bud=id===4,vertical=id===1
@@ -201,14 +217,23 @@ function frame(now){
     droplet.position.set(0,0,0)
     droplet.scale.setScalar(Math.pow(3,z))
   }
-  // 分子组装结构层：直接从细胞器内部生长出来，并在 z=3->4 时无缝推进到所选分子
-  const asmAlpha=ease((z-1.92)/.68)
+  // 结构 → 局部剖面 → 分子总览。两端保留一段重叠视野。
+  const enter=ease((z-2.02)/.66),exit=ease((z-3.14)/.74)
+  const spin=ry+.22*Math.sin(t*.48)
+  const baseY=mobile?.2:.1
+  const {mesh,tilt}=cutaway
+  fade(mesh,enter*(1-exit))
+  if(mesh.visible){
+    mesh.material.uniforms.pixels.value=unit*renderer.getPixelRatio()
+    mesh.rotation.set(rx+tilt*(1-exit),spin,-.16*(1-exit),'YXZ')
+    mesh.scale.setScalar((mobile?.76:.94)*Math.pow(2.3,z-3))
+    mesh.position.set(0,baseY*enter,0)
+  }
+  const asmAlpha=exit
   fade(assemblyRoot,asmAlpha)
   if(assemblyRoot.visible&&curAssembly){
-    const spin=ry+.22*Math.sin(t*.48)
-    const molFocus=ease(z-3)
-    const baseY=mobile?.2:.1
-    const baseScale=(mobile?.68:.84)*Math.pow(2.45,Math.min(0,z-3))*Math.pow(2.4,molFocus)
+    const molFocus=ease(z-4)
+    const baseScale=(mobile?.68:.84)*Math.pow(2.15,Math.min(0,z-4))*Math.pow(2.4,molFocus)
     assemblyRoot.rotation.set(rx,spin,0)
     assemblyRoot.scale.setScalar(baseScale)
     const selItem=curAssembly.items[selected]
@@ -220,8 +245,6 @@ function frame(now){
     curAssembly.items.forEach((item,i)=>{
       const isSelected=i===selected
       const fadeFactor=molFocus>0.01?(isSelected?1:1-molFocus*.88):1
-      const bump=molFocus>0.01&&isSelected?1+molFocus*.14:1
-      item.node.scale.setScalar(bump)
       item.node.traverse(o=>{
         if(o.material&&o.material.uniforms?.fade){
           o.material.uniforms.fade.value=asmAlpha*fadeFactor
